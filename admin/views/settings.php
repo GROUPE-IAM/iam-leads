@@ -240,6 +240,11 @@ $m = 'IAM_Leads_Admin_Menu';
 								<br><?php esc_html_e( 'Jeton enregistré :', 'iam-leads' ); ?> <code><?php echo esc_html( IAM_Leads_CRM_IamCrm::empreinte_jeton() ); ?></code>
 							<?php endif; ?></p>
 					</div>
+					<div class="iam-field">
+						<label class="iam-field__label" for="iam_crm_read_token"><?php esc_html_e( 'Jeton de lecture (formulaires)', 'iam-leads' ); ?></label>
+						<input type="password" id="iam_crm_read_token" name="iam_crm_read_token" autocomplete="new-password" placeholder="<?php echo '' !== IAM_Leads_CRM_IamCrm::read_token() ? esc_attr__( '•••••••• (enregistré)', 'iam-leads' ) : 'iam_…'; ?>" value="" data-lpignore="true" data-1p-ignore>
+						<p class="iam-field__hint"><?php esc_html_e( 'Jeton iam_… de portée leads:read (distincte de leads:write) : il sert à récupérer les formulaires définis dans le CRM. Laissez vide pour garder le jeton enregistré.', 'iam-leads' ); ?></p>
+					</div>
 				</div>
 
 				<div class="iam-fields" data-crm-pour="hubspot">

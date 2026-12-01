@@ -34,6 +34,7 @@ require_once IAM_LEADS_PATH . 'includes/class-dashboard.php';
 require_once IAM_LEADS_PATH . 'includes/class-xlsx-writer.php';
 require_once IAM_LEADS_PATH . 'includes/class-export.php';
 require_once IAM_LEADS_PATH . 'includes/class-crm-integration.php';
+require_once IAM_LEADS_PATH . 'includes/class-crm-forms.php';
 require_once IAM_LEADS_PATH . 'includes/class-whatsapp.php';
 require_once IAM_LEADS_PATH . 'includes/class-emails.php';
 require_once IAM_LEADS_PATH . 'includes/class-logger.php';

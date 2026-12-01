@@ -399,6 +399,10 @@ class IAM_Leads_Admin_Menu {
 			'iam_crm_token'          => '' !== ( $_POST['iam_crm_token'] ?? '' )
 				? IAM_Leads_CRM_IamCrm::nettoyer_jeton( sanitize_text_field( wp_unslash( $_POST['iam_crm_token'] ) ) )
 				: (string) IAM_Leads::get_setting( 'iam_crm_token' ),
+			// Jeton de lecture (leads:read) : même règle que le jeton d'envoi — vide = on garde l'enregistré.
+			'iam_crm_read_token'     => '' !== ( $_POST['iam_crm_read_token'] ?? '' )
+				? IAM_Leads_CRM_IamCrm::nettoyer_jeton( sanitize_text_field( wp_unslash( $_POST['iam_crm_read_token'] ) ) )
+				: (string) IAM_Leads::get_setting( 'iam_crm_read_token' ),
 			'hubspot_token'          => sanitize_text_field( wp_unslash( $_POST['hubspot_token'] ?? '' ) ),
 			'whatsapp_active'        => empty( $_POST['whatsapp_active'] ) ? 0 : 1,
 			'whatsapp_fournisseur'   => sanitize_key( $_POST['whatsapp_fournisseur'] ?? 'meta' ),

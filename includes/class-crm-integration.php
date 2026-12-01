@@ -154,6 +154,19 @@ class IAM_Leads_CRM_IamCrm extends IAM_Leads_CRM_Fournisseur {
 	 * du guide développeur) donne la même chose que « https://crm.groupeiam.sn ».
 	 */
 	public static function endpoint() {
+		$base = self::base_url();
+
+		return '' === $base ? '' : $base . '/api/integrations/iam-leads';
+	}
+
+	/**
+	 * Base de l'adresse du CRM (protocole + hôte + port), déduite de l'adresse saisie. Seuls ces trois
+	 * éléments comptent : « https://crm.groupeiam.sn/api/v1 » donne la même chose que « https://crm.groupeiam.sn ».
+	 * Partagée par l'envoi de leads (/api/integrations/iam-leads) et la lecture des formulaires (/api/v1).
+	 *
+	 * @return string Base sans barre finale, ou '' si l'adresse est absente ou invalide.
+	 */
+	public static function base_url() {
 		$saisie = trim( (string) IAM_Leads::get_setting( 'iam_crm_url' ) );
 
 		if ( '' === $saisie ) {
@@ -170,9 +183,7 @@ class IAM_Leads_CRM_IamCrm extends IAM_Leads_CRM_Fournisseur {
 			return '';
 		}
 
-		$base = strtolower( $morceaux['scheme'] ?? 'https' ) . '://' . $morceaux['host'] . ( isset( $morceaux['port'] ) ? ':' . (int) $morceaux['port'] : '' );
-
-		return $base . '/api/integrations/iam-leads';
+		return strtolower( $morceaux['scheme'] ?? 'https' ) . '://' . $morceaux['host'] . ( isset( $morceaux['port'] ) ? ':' . (int) $morceaux['port'] : '' );
 	}
 
 	/**
@@ -192,6 +203,16 @@ class IAM_Leads_CRM_IamCrm extends IAM_Leads_CRM_Fournisseur {
 	/** Jeton enregistré, nettoyé. */
 	public static function jeton() {
 		return self::nettoyer_jeton( (string) IAM_Leads::get_setting( 'iam_crm_token' ) );
+	}
+
+	/**
+	 * Jeton de LECTURE (portée leads:read), nettoyé. Distinct du jeton d'envoi : il sert à récupérer les
+	 * formulaires définis dans le CRM (GET /api/v1/site/forms), jamais à envoyer des leads.
+	 *
+	 * @return string
+	 */
+	public static function read_token() {
+		return self::nettoyer_jeton( (string) IAM_Leads::get_setting( 'iam_crm_read_token' ) );
 	}
 
 	/**

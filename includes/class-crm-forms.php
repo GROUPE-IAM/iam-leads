@@ -34,7 +34,17 @@ class IAM_Leads_CRM_Forms {
 		$cache  = (array) get_option( self::OPTION, array() );
 		$connus = isset( $cache['forms'] ) && is_array( $cache['forms'] ) ? $cache['forms'] : array();
 
-		if ( '' === $base || '' === $token ) {
+		if ( '' === $base ) {
+			return $connus;
+		}
+
+		if ( '' === $token ) {
+			// Adresse renseignée mais jeton de lecture absent : on le signale UNE fois (pas à chaque appel/cron).
+			if ( false === get_transient( 'iam_leads_crm_read_token_manquant' ) ) {
+				IAM_Leads_Logger::ajouter( 'crm', 'echec', __( 'Jeton de lecture (leads:read) absent : les formulaires du CRM ne peuvent pas être récupérés.', 'iam-leads' ) );
+				set_transient( 'iam_leads_crm_read_token_manquant', 1, DAY_IN_SECONDS );
+			}
+
 			return $connus;
 		}
 
@@ -85,13 +95,21 @@ class IAM_Leads_CRM_Forms {
 		}
 
 		$corps = json_decode( wp_remote_retrieve_body( $reponse ), true );
-		$forms = ( is_array( $corps ) && isset( $corps['data'] ) && is_array( $corps['data'] ) ) ? $corps['data'] : array();
 
-		// Pages suivantes éventuelles (rare : le plafond de formulaires gérés est bas). Sans ETag pour ces
-		// pages : on les concatène simplement.
-		$meta  = ( is_array( $corps ) && isset( $corps['meta'] ) && is_array( $corps['meta'] ) ) ? $corps['meta'] : array();
-		$pages = isset( $meta['last_page'] ) ? max( 1, (int) $meta['last_page'] ) : 1;
+		// B1 — On n'écrase JAMAIS la copie de secours avec une réponse 200 qui n'est pas la réponse attendue
+		// (domaine expiré renvoyant une page parking HTML, proxy, etc.) : il faut un JSON valide avec `data`
+		// en tableau ET `meta` cohérent (last_page). Sinon on journalise et on garde la dernière définition.
+		if ( ! is_array( $corps ) || ! isset( $corps['data'] ) || ! is_array( $corps['data'] )
+			|| ! isset( $corps['meta'] ) || ! is_array( $corps['meta'] ) || ! isset( $corps['meta']['last_page'] ) ) {
+			IAM_Leads_Logger::ajouter( 'crm', 'echec', __( 'Lecture des formulaires du CRM : réponse inattendue (non reconnue comme la liste des formulaires) ; dernière définition conservée.', 'iam-leads' ) );
 
+			return $connus;
+		}
+
+		$forms = $corps['data'];
+		$pages = max( 1, (int) $corps['meta']['last_page'] );
+
+		// Pages suivantes éventuelles (rare : le plafond de formulaires gérés est bas). Sans ETag pour ces pages.
 		for ( $p = 2; $p <= $pages; $p++ ) {
 			$suite = wp_remote_get(
 				$base . '/api/v1/site/forms?per_page=100&page=' . $p,
@@ -101,14 +119,26 @@ class IAM_Leads_CRM_Forms {
 				)
 			);
 
-			if ( is_wp_error( $suite ) || 200 !== (int) wp_remote_retrieve_response_code( $suite ) ) {
-				break;
+			$c = is_wp_error( $suite ) ? null : json_decode( wp_remote_retrieve_body( $suite ), true );
+
+			// B2 — Une page suivante qui échoue rendrait la liste TRONQUÉE : on n'écrit alors rien (pas de
+			// suppression de formulaires par accident) et on garde la dernière définition connue.
+			if ( is_wp_error( $suite ) || 200 !== (int) wp_remote_retrieve_response_code( $suite )
+				|| ! is_array( $c ) || ! isset( $c['data'] ) || ! is_array( $c['data'] ) ) {
+				IAM_Leads_Logger::ajouter(
+					'crm',
+					'echec',
+					sprintf(
+						/* translators: %d : numéro de page */
+						__( 'Lecture des formulaires du CRM : page %d indisponible ; liste partielle ignorée, dernière définition conservée.', 'iam-leads' ),
+						$p
+					)
+				);
+
+				return $connus;
 			}
 
-			$c = json_decode( wp_remote_retrieve_body( $suite ), true );
-			if ( is_array( $c ) && isset( $c['data'] ) && is_array( $c['data'] ) ) {
-				$forms = array_merge( $forms, $c['data'] );
-			}
+			$forms = array_merge( $forms, $c['data'] );
 		}
 
 		update_option(

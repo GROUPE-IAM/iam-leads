@@ -288,6 +288,242 @@ class IAM_Leads_CRM_Sync {
 	}
 
 	/* =====================================================================
+	 * Export des formulaires locaux vers le schéma d'import du CRM (E5). PURE.
+	 *
+	 * Migration UNIQUE des formulaires existants : le fichier produit est déposé dans le CRM (page « Gérer »).
+	 * L'import du CRM est idempotent par external_ref (= id local) et valide finement chaque champ ; il renvoie
+	 * un résultat par formulaire. La conversion est au mieux et DOCUMENTE ses limites (le schéma du CRM diffère
+	 * de celui du plugin) ; l'administrateur revoit ensuite dans le CRM :
+	 *  - un champ « programme » du plugin (options = libellés) est exporté en simple liste déroulante SANS cible :
+	 *    dans le CRM, repasser le champ en type « programme » et choisir les formations (le CRM attend des id) ;
+	 *  - un champ « nom » (prénom + nom) devient un simple champ texte visant « nom_complet » ;
+	 *  - une correspondance sans équivalent CRM (ex. « autre_source ») est exportée sans cible ;
+	 *  - deux champs visant la même donnée : seul le premier garde la cible (le CRM refuse les doublons).
+	 * ================================================================== */
+
+	/**
+	 * Correspondance (mapping) du plugin → donnée visée (maps_to) du CRM, à l'export. null si aucune équivalence.
+	 *
+	 * @param mixed $mapping Correspondance du plugin.
+	 * @return string|null
+	 */
+	public static function maps_to_crm( $mapping ) {
+		$table = array(
+			'prenom'          => 'nom_complet',
+			'nom'             => 'nom_complet',
+			'email'           => 'email',
+			'telephone'       => 'telephone',
+			'pays'            => 'pays',
+			'programme'       => 'programme',
+			'niveau'          => 'niveau',
+			'contact_prefere' => 'contact_prefere',
+			'source'          => 'source',
+			'reseau_social'   => 'reseau_social',
+			'consentement'    => 'consentement',
+		);
+
+		return ( is_string( $mapping ) && isset( $table[ $mapping ] ) ) ? $table[ $mapping ] : null;
+	}
+
+	/**
+	 * Clé de champ valide pour le CRM : ^[a-z][a-z0-9_]{0,39}$ (minuscules, chiffres, « _ », commence par une lettre).
+	 *
+	 * @param mixed $name Nom du champ côté plugin.
+	 * @return string
+	 */
+	public static function cle_crm( $name ) {
+		$cle = strtolower( (string) $name );
+		$cle = preg_replace( '/[^a-z0-9_]+/', '_', $cle );
+		$cle = preg_replace( '/_+/', '_', (string) $cle );
+		$cle = trim( (string) $cle, '_' );
+
+		if ( '' === $cle ) {
+			$cle = 'champ';
+		}
+		if ( ! preg_match( '/^[a-z]/', $cle ) ) {
+			$cle = 'c_' . $cle;
+		}
+
+		return substr( $cle, 0, 40 );
+	}
+
+	/**
+	 * Un champ du plugin → un champ au schéma d'import du CRM { key, label, type, required, maps_to?, options?,
+	 * value?, description? }. PURE. La déduplication des clés et des cibles se fait dans form_vers_crm().
+	 *
+	 * @param array $champ Champ du plugin (schéma default_champ()).
+	 * @return array
+	 */
+	public static function champ_vers_crm( array $champ ) {
+		$type_p = isset( $champ['type'] ) ? $champ['type'] : 'text';
+		$map_p  = isset( $champ['mapping'] ) ? $champ['mapping'] : '';
+		$label  = isset( $champ['label'] ) ? (string) $champ['label'] : '';
+		$cle    = self::cle_crm( isset( $champ['name'] ) && '' !== $champ['name'] ? $champ['name'] : $label );
+		$maps   = self::maps_to_crm( $map_p );
+
+		// Séparateur d'étape : ni cible, ni options ; libellé facultatif, description éventuelle.
+		if ( 'etape' === $type_p ) {
+			$f    = array(
+				'key'      => $cle,
+				'label'    => $label,
+				'type'     => 'etape',
+				'required' => false,
+			);
+			$desc = isset( $champ['description'] ) ? trim( (string) $champ['description'] ) : '';
+			if ( '' !== $desc ) {
+				$f['description'] = $desc;
+			}
+
+			return $f;
+		}
+
+		// Champ caché : porte une valeur fixe, jamais de cible. Le CRM exige un libellé non vide (→ repli sur la clé).
+		if ( 'hidden' === $type_p ) {
+			return array(
+				'key'      => $cle,
+				'label'    => '' !== $label ? $label : $cle,
+				'type'     => 'hidden',
+				'required' => false,
+				'value'    => isset( $champ['valeur'] ) ? (string) $champ['valeur'] : '',
+			);
+		}
+
+		$set_map  = null;
+		$crm_type = 'text';
+
+		switch ( $type_p ) {
+			case 'acceptance':
+				$crm_type = 'consentement'; // cible « consentement » forcée par le CRM.
+				break;
+			case 'email':
+				$crm_type = 'email'; // cible forcée.
+				break;
+			case 'tel':
+				$crm_type = 'tel'; // cible forcée.
+				break;
+			case 'date':
+				$crm_type = 'date';
+				break;
+			case 'textarea':
+				$crm_type = 'textarea';
+				$set_map  = ( 'message' === $maps ) ? 'message' : null;
+				break;
+			case 'nom':
+				$crm_type = 'text';
+				$set_map  = 'nom_complet'; // le « nom » composite devient un texte visant nom_complet.
+				break;
+			case 'select':
+			case 'radio':
+			case 'checkbox':
+				$crm_type = $type_p;
+				$set_map  = in_array( $maps, array( 'niveau', 'contact_prefere', 'source', 'reseau_social' ), true ) ? $maps : null;
+				break;
+			case 'text':
+			default:
+				if ( 'pays' === $map_p ) {
+					$crm_type = 'pays'; // cible « pays » forcée.
+				} else {
+					$crm_type = 'text';
+					$set_map  = in_array( $maps, array( 'nom_complet', 'niveau', 'contact_prefere', 'source', 'reseau_social', 'message' ), true ) ? $maps : null;
+				}
+		}
+
+		$f = array(
+			'key'      => $cle,
+			'label'    => '' !== $label ? $label : $cle,
+			'type'     => $crm_type,
+			'required' => ! empty( $champ['required'] ),
+		);
+
+		if ( null !== $set_map ) {
+			$f['maps_to'] = $set_map;
+		}
+
+		if ( in_array( $crm_type, array( 'select', 'radio', 'checkbox' ), true ) ) {
+			$options = array();
+			foreach ( (array) ( isset( $champ['options'] ) ? $champ['options'] : array() ) as $opt ) {
+				$opt = trim( (string) $opt );
+				if ( '' !== $opt ) {
+					$options[] = array(
+						'value' => $opt,
+						'label' => $opt,
+					);
+				}
+			}
+			$f['options'] = $options;
+		}
+
+		return $f;
+	}
+
+	/**
+	 * Un formulaire local → une entrée d'import CRM { external_ref, title, fields[] }, clés et cibles dédupliquées.
+	 * PURE.
+	 *
+	 * @param array $form Formulaire local { id, nom, champs[] }.
+	 * @return array{external_ref:string,title:string,fields:array}
+	 */
+	public static function form_vers_crm( array $form ) {
+		$fields = array();
+		$keys   = array();
+		$maps   = array();
+
+		foreach ( (array) ( isset( $form['champs'] ) ? $form['champs'] : array() ) as $champ ) {
+			if ( ! is_array( $champ ) ) {
+				continue;
+			}
+
+			$f = self::champ_vers_crm( $champ );
+
+			// Clé unique dans le formulaire.
+			$base = $f['key'];
+			$cle  = $base;
+			$n    = 2;
+			while ( isset( $keys[ $cle ] ) ) {
+				$cle = substr( $base, 0, 37 ) . '_' . $n;
+				++$n;
+			}
+			$keys[ $cle ] = true;
+			$f['key']     = $cle;
+
+			// Cible unique : le CRM refuse deux champs visant la même donnée → on ne garde que la première.
+			if ( isset( $f['maps_to'] ) ) {
+				if ( isset( $maps[ $f['maps_to'] ] ) ) {
+					unset( $f['maps_to'] );
+				} else {
+					$maps[ $f['maps_to'] ] = true;
+				}
+			}
+
+			$fields[] = $f;
+		}
+
+		return array(
+			'external_ref' => (string) ( isset( $form['id'] ) ? $form['id'] : '' ),
+			'title'        => (string) ( isset( $form['nom'] ) ? $form['nom'] : '' ),
+			'fields'       => $fields,
+		);
+	}
+
+	/**
+	 * Ensemble des formulaires locaux → structure d'import du CRM { forms: [...] }. PURE.
+	 *
+	 * @param array $forms Formulaires locaux [{ id, nom, champs[] }, …].
+	 * @return array{forms:array}
+	 */
+	public static function export_crm( array $forms ) {
+		$out = array();
+
+		foreach ( $forms as $form ) {
+			if ( is_array( $form ) ) {
+				$out[] = self::form_vers_crm( $form );
+			}
+		}
+
+		return array( 'forms' => $out );
+	}
+
+	/* =====================================================================
 	 * Intégration WordPress (non couverte par les tests hors WordPress)
 	 * ================================================================== */
 

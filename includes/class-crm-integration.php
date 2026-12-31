@@ -630,7 +630,26 @@ class IAM_Leads_CRM_Integration {
 		// Premier lot tout de suite : l'administrateur voit le résultat dans le journal.
 		self::synchroniser_lot();
 	}
+
+	/**
+	 * Renvoi automatique récurrent (cron horaire, E5). La relance après échec (wp_schedule_single_event) ne joue
+	 * qu'une fois ; ce filet repart périodiquement sur les leads restés en attente ou en échec, pour qu'un CRM
+	 * indisponible un moment n'empêche jamais le rattrapage. Sans effet si l'intégration CRM est désactivée. On
+	 * ne démarre pas si un rattrapage est déjà en cours (curseur posé) : synchroniser_lot s'enchaîne alors seul.
+	 */
+	public static function relance_periodique() {
+		if ( ! IAM_Leads::get_setting( 'crm_active' ) ) {
+			return;
+		}
+
+		if ( false !== get_option( 'iam_leads_crm_sync_curseur', false ) ) {
+			return; // un rattrapage est déjà en cours.
+		}
+
+		self::synchroniser_lot();
+	}
 }
 
 add_action( 'iam_leads_retry_crm', array( 'IAM_Leads_CRM_Integration', 'retry' ) );
 add_action( 'iam_leads_sync_crm', array( 'IAM_Leads_CRM_Integration', 'synchroniser_lot' ) );
+add_action( 'iam_leads_crm_resend', array( 'IAM_Leads_CRM_Integration', 'relance_periodique' ) );

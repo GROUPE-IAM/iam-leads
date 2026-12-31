@@ -38,11 +38,14 @@ $url_nouveau = admin_url( 'admin.php?page=iam-leads-forms&action=new' );
 		__( 'Captation', 'iam-leads' ),
 		__( 'Formulaires', 'iam-leads' ),
 		sprintf(
-			'<a href="%1$s" class="iam-adm-btn"><span class="dashicons dashicons-plus-alt2" aria-hidden="true"></span> %2$s</a>',
+			'<a href="%1$s" class="iam-adm-btn"><span class="dashicons dashicons-plus-alt2" aria-hidden="true"></span> %2$s</a>'
+			. '<a href="%3$s" class="iam-adm-btn iam-adm-btn--ghost"><span class="dashicons dashicons-download" aria-hidden="true"></span> %4$s</a>',
 			esc_url( $url_nouveau ),
-			esc_html__( 'Nouveau formulaire', 'iam-leads' )
+			esc_html__( 'Nouveau formulaire', 'iam-leads' ),
+			esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=iam_export_crm_forms' ), 'iam_export_crm_forms' ) ),
+			esc_html__( 'Exporter (JSON)', 'iam-leads' )
 		),
-		esc_html__( 'Insérez un formulaire n’importe où avec son shortcode : cliquez dessus pour le copier.', 'iam-leads' )
+		esc_html__( 'Insérez un formulaire n’importe où avec son shortcode : cliquez dessus pour le copier. « Exporter (JSON) » produit un fichier à importer dans le CRM.', 'iam-leads' )
 	);
 	?>
 

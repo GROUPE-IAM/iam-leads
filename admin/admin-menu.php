@@ -23,6 +23,7 @@ class IAM_Leads_Admin_Menu {
 		add_action( 'admin_post_iam_test_email', array( $this, 'tester_email' ) );
 		add_action( 'admin_post_iam_sync_crm', array( $this, 'synchroniser_crm' ) );
 		add_action( 'admin_post_iam_test_crm', array( $this, 'tester_crm' ) );
+		add_action( 'admin_post_iam_refresh_crm_forms', array( $this, 'rafraichir_crm_forms' ) );
 	}
 
 	/**
@@ -42,6 +43,7 @@ class IAM_Leads_Admin_Menu {
 		add_submenu_page( 'iam-leads-dashboard', __( 'Tableau de bord', 'iam-leads' ), __( 'Tableau de bord', 'iam-leads' ), 'manage_options', 'iam-leads-dashboard', array( $this, 'page_dashboard' ) );
 		add_submenu_page( 'iam-leads-dashboard', __( 'Leads', 'iam-leads' ), __( 'Leads', 'iam-leads' ), 'manage_options', 'iam-leads-list', array( $this, 'page_leads' ) );
 		add_submenu_page( 'iam-leads-dashboard', __( 'Formulaires', 'iam-leads' ), __( 'Formulaires', 'iam-leads' ), 'manage_options', 'iam-leads-forms', array( $this, 'page_formulaires' ) );
+		add_submenu_page( 'iam-leads-dashboard', __( 'Formulaires du CRM', 'iam-leads' ), __( 'Formulaires du CRM', 'iam-leads' ), 'manage_options', 'iam-leads-crm-forms', array( $this, 'page_crm_forms' ) );
 		add_submenu_page( 'iam-leads-dashboard', __( 'Réglages', 'iam-leads' ), __( 'Réglages', 'iam-leads' ), 'manage_options', 'iam-leads-settings', array( $this, 'page_reglages' ) );
 	}
 
@@ -161,6 +163,20 @@ class IAM_Leads_Admin_Menu {
 
 	public function page_reglages() {
 		require IAM_LEADS_PATH . 'admin/views/settings.php';
+	}
+
+	/**
+	 * Liste (lecture seule) des formulaires DÉFINIS dans le CRM et récupérés par le plugin (E2). Le CRM est la
+	 * référence : cette page montre la dernière définition connue (cache durable), rafraîchie toutes les heures
+	 * par le cron et à la demande par le bouton « Rafraîchir ». Aucune écriture vers le CRM, aucun effet public.
+	 */
+	public function page_crm_forms() {
+		$forms      = IAM_Leads_CRM_Forms::cached();
+		$meta       = IAM_Leads_CRM_Forms::meta();
+		$configure  = IAM_Leads_CRM_Forms::is_configured();
+		$prochain   = wp_next_scheduled( 'iam_leads_crm_forms_sync' );
+
+		require IAM_LEADS_PATH . 'admin/views/crm-forms-list.php';
 	}
 
 	/* ---------------------------------------------------------------------
@@ -333,6 +349,19 @@ class IAM_Leads_Admin_Menu {
 		$resultat = IAM_Leads_CRM_Integration::tester();
 
 		wp_safe_redirect( admin_url( 'admin.php?page=iam-leads-settings&message=' . ( $resultat['ok'] ? 'crm_ok' : 'crm_ko' ) . '#iam-p-crm' ) );
+		exit;
+	}
+
+	/**
+	 * Rafraîchit à la demande les formulaires définis dans le CRM (E2). Lecture seule : force une récupération
+	 * (sans ETag) qui met à jour la copie de secours sans jamais l'écraser par une réponse inattendue.
+	 */
+	public function rafraichir_crm_forms() {
+		$this->verifier( 'iam_refresh_crm_forms' );
+
+		IAM_Leads_CRM_Forms::fetch( true );
+
+		wp_safe_redirect( admin_url( 'admin.php?page=iam-leads-crm-forms&message=crm_forms' ) );
 		exit;
 	}
 
@@ -557,6 +586,7 @@ class IAM_Leads_Admin_Menu {
 			'crm_ok'      => __( 'Connexion au CRM réussie.', 'iam-leads' ),
 			'crm_sync'    => __( 'Synchronisation lancée : un premier lot est parti, les suivants partent automatiquement toutes les 10 secondes. Le journal suit l\'avancement.', 'iam-leads' ),
 			'test_envoye' => __( 'E-mail de test expédié. S\'il n\'arrive pas, vérifiez le dossier indésirables puis les enregistrements SPF/DKIM du domaine expéditeur.', 'iam-leads' ),
+			'crm_forms'   => __( 'Formulaires du CRM rafraîchis depuis le CRM.', 'iam-leads' ),
 		);
 
 		if ( isset( $textes[ $message ] ) ) {

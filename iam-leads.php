@@ -3,7 +3,7 @@
  * Plugin Name:       IAM Leads
  * Plugin URI:        https://groupeiam.com
  * Description:       Système de génération et de gestion de leads pour le Groupe IAM : constructeur de formulaires, capture UTM, téléchargement de plaquette, tableau de bord, CRM et notifications WhatsApp.
- * Version:           1.9.2
+ * Version:           1.10.0
  * Requires at least: 6.0
  * Requires PHP:      8.0
  * Update URI:        https://github.com/SofianeKOINDA/iam-leads
@@ -18,7 +18,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'IAM_LEADS_VERSION', '1.9.2' );
+define( 'IAM_LEADS_VERSION', '1.10.0' );
 define( 'IAM_LEADS_FILE', __FILE__ );
 define( 'IAM_LEADS_PATH', plugin_dir_path( __FILE__ ) );
 define( 'IAM_LEADS_URL', plugin_dir_url( __FILE__ ) );
@@ -145,8 +145,30 @@ function iam_leads_activate() {
 		add_option( 'iam_leads_settings', IAM_Leads::default_settings() );
 	}
 
+	iam_leads_programmer_sync_formulaires();
 	iam_leads_synchroniser();
 }
+
+/**
+ * Programme le rafraîchissement périodique (horaire) des formulaires DÉFINIS dans le CRM, s'il ne l'est pas
+ * déjà. Lecture seule (GET /api/v1/site/forms, portée leads:read) : aucune écriture vers le CRM, aucun effet
+ * sur le site public. L'ETag côté CRM rend un passage sans changement quasi gratuit, et la copie de secours
+ * (option durable) garantit qu'une indisponibilité du CRM ne casse jamais l'affichage.
+ */
+function iam_leads_programmer_sync_formulaires() {
+	if ( ! wp_next_scheduled( 'iam_leads_crm_forms_sync' ) ) {
+		wp_schedule_event( time() + MINUTE_IN_SECONDS, 'hourly', 'iam_leads_crm_forms_sync' );
+	}
+}
+
+/** Déprogramme le cron de lecture des formulaires à la désactivation du plugin. */
+function iam_leads_desactiver() {
+	wp_clear_scheduled_hook( 'iam_leads_crm_forms_sync' );
+}
+register_deactivation_hook( __FILE__, 'iam_leads_desactiver' );
+
+// Rafraîchissement périodique des formulaires du CRM (E2).
+add_action( 'iam_leads_crm_forms_sync', array( 'IAM_Leads_CRM_Forms', 'cron_sync' ) );
 
 /**
  * Synchronisations qui dépendent des données, rejouées à l'activation comme
@@ -230,5 +252,9 @@ add_action( 'admin_init', 'iam_leads_maybe_upgrade' );
 function iam_leads_boot() {
 	load_plugin_textdomain( 'iam-leads', false, dirname( plugin_basename( __FILE__ ) ) . '/languages' );
 	IAM_Leads::instance();
+
+	// Auto-réparation : si le cron de lecture des formulaires a été perdu (mise à jour par Git/FTP sans
+	// réactivation, nettoyage du planificateur…), on le reprogramme sans rien casser.
+	iam_leads_programmer_sync_formulaires();
 }
 add_action( 'plugins_loaded', 'iam_leads_boot' );

@@ -18,14 +18,31 @@ class IAM_Leads_Form_Renderer {
 	}
 
 	/**
-	 * Shortcode [iam_form id="X"].
+	 * Shortcode [iam_form id="X"] (historique) ou [iam_form slug="mon-formulaire"] (formulaires définis dans le
+	 * CRM, étape E3). Le slug est résolu vers un formulaire LOCAL synchronisé : le rendu et la soumission restent
+	 * identiques. Tant que le module « Utiliser les formulaires du CRM » n'est pas activé, un slug ne résout rien
+	 * et le comportement du site reste inchangé.
 	 */
 	public function shortcode( $atts ) {
-		$atts = shortcode_atts( array( 'id' => 0 ), $atts, 'iam_form' );
-		$form = IAM_Leads_Form_Builder::get( $atts['id'] );
+		$atts = shortcode_atts(
+			array(
+				'id'   => 0,
+				'slug' => '',
+			),
+			$atts,
+			'iam_form'
+		);
+
+		$slug = sanitize_title( (string) $atts['slug'] );
+		$id   = '' !== $slug ? IAM_Leads_CRM_Sync::resoudre_slug( $slug ) : absint( $atts['id'] );
+
+		$form = $id ? IAM_Leads_Form_Builder::get( $id ) : null;
 
 		if ( ! $form ) {
 			if ( current_user_can( 'manage_options' ) ) {
+				if ( '' !== $slug ) {
+					return '<p class="iam-form-erreur">' . esc_html__( 'Formulaire du CRM introuvable : vérifiez le slug, que le module « Utiliser les formulaires du CRM » est activé et que la synchronisation a eu lieu.', 'iam-leads' ) . '</p>';
+				}
 				return '<p class="iam-form-erreur">' . esc_html__( 'Formulaire introuvable : vérifiez l\'identifiant du shortcode.', 'iam-leads' ) . '</p>';
 			}
 			return '';

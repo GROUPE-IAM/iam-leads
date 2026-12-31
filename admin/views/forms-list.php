@@ -81,6 +81,9 @@ $url_nouveau = admin_url( 'admin.php?page=iam-leads-forms&action=new' );
 				<div class="iam-adm-row__main">
 					<p class="iam-adm-row__meta">
 						<span class="iam-adm-pill"><?php echo esc_html( $modes[ $mode ] ?? __( 'Formulaire', 'iam-leads' ) ); ?></span>
+						<?php if ( IAM_Leads_CRM_Sync::est_gere( $form->id ) ) : ?>
+							<span class="iam-adm-pill" title="<?php esc_attr_e( 'Structure synchronisée depuis le CRM ; modifiez-la dans le CRM. Vos réglages d\'envoi restent locaux.', 'iam-leads' ); ?>"><?php esc_html_e( 'Géré par le CRM', 'iam-leads' ); ?></span>
+						<?php endif; ?>
 						<span>#<?php echo esc_html( $form->id ); ?></span>
 						<?php if ( ! empty( $form->programme ) ) : ?>
 							<span><?php echo esc_html( $form->programme ); ?></span>

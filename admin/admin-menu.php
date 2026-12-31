@@ -361,6 +361,9 @@ class IAM_Leads_Admin_Menu {
 
 		IAM_Leads_CRM_Forms::fetch( true );
 
+		// Recopie vers les formulaires locaux (E3). Sans effet tant que le module n'est pas activé.
+		IAM_Leads_CRM_Sync::synchroniser();
+
 		wp_safe_redirect( admin_url( 'admin.php?page=iam-leads-crm-forms&message=crm_forms' ) );
 		exit;
 	}
@@ -422,6 +425,7 @@ class IAM_Leads_Admin_Menu {
 			'privacy_url'            => esc_url_raw( wp_unslash( $_POST['privacy_url'] ?? '' ) ),
 			'plaquettes'             => $plaquettes,
 			'crm_active'             => empty( $_POST['crm_active'] ) ? 0 : 1,
+			'crm_forms_actives'      => empty( $_POST['crm_forms_actives'] ) ? 0 : 1,
 			'crm_fournisseur'        => sanitize_key( $_POST['crm_fournisseur'] ?? 'iam_crm' ),
 			'iam_crm_url'            => esc_url_raw( wp_unslash( $_POST['iam_crm_url'] ?? '' ) ),
 			// Comme le mot de passe SMTP : vide = on garde la clé déjà enregistrée, jamais réaffichée.
@@ -446,6 +450,10 @@ class IAM_Leads_Admin_Menu {
 		);
 
 		update_option( 'iam_leads_settings', wp_parse_args( $reglages, IAM_Leads::default_settings() ) );
+
+		// Si le module « Utiliser les formulaires du CRM » vient d'être activé, on recopie tout de suite les
+		// définitions connues vers des formulaires locaux (sans effet s'il reste désactivé ou si le cache est vide).
+		IAM_Leads_CRM_Sync::synchroniser();
 
 		// On revient sur l'onglet qui était ouvert.
 		$onglet = sanitize_key( wp_unslash( $_POST['_iam_onglet'] ?? '' ) );

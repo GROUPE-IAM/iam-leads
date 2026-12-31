@@ -200,5 +200,11 @@ class IAM_Leads_CRM_Forms {
 	 */
 	public static function cron_sync() {
 		self::fetch( true );
+
+		// Recopie des définitions fraîches vers les formulaires locaux (E3). Sans effet tant que le module
+		// « Utiliser les formulaires du CRM » n'est pas activé.
+		if ( class_exists( 'IAM_Leads_CRM_Sync' ) ) {
+			IAM_Leads_CRM_Sync::synchroniser();
+		}
 	}
 }

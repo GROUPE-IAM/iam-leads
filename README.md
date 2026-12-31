@@ -2,7 +2,7 @@
 
 Plugin WordPress de génération et de gestion de leads pour le Groupe IAM.
 
-- **Version** : 1.10.0
+- **Version** : 1.11.0
 - **Prérequis** : WordPress 6.0+, PHP 8.0+
 - **Contexte** : thème Univet (RSTheme), builder Elementor, stack Docker + Nginx + WordPress FPM + MySQL 8.0
 
@@ -427,6 +427,13 @@ Le plugin se met à jour depuis les **Releases** du dépôt
    mise à jour, tables et synchronisations sont rejouées au premier passage dans l'admin.
 
 ## Journal des versions
+
+### 1.11.0
+
+- **Formulaires du CRM affichables sur le site (désactivé par défaut)** : nouveau réglage **Réglages → CRM → « Utiliser les formulaires du CRM »**. Tant qu'il est désactivé, **rien ne change** sur le site. Une fois activé, les formulaires définis dans le CRM sont **recopiés dans des formulaires locaux** (synchronisation horaire et à la demande) et s'affichent avec `[iam_form slug="…"]`.
+- **Vos réglages d'envoi restent locaux** : accusé de réception, plaquette, destinataires et langue sont attachés au formulaire local et ne sont **jamais écrasés** par la synchronisation (seule la structure des champs est reprise du CRM).
+- **Compatibilité** : l'ancien shortcode `[iam_form id="N"]` continue de fonctionner (via la référence externe). Un formulaire géré par le CRM est **marqué** dans la liste des formulaires.
+- **Sûreté** : la synchronisation n'écrit sur un formulaire local existant que s'il est explicitement rattaché (référence externe) ; elle ne supprime jamais un formulaire local ; si le CRM est muet, le site garde ses formulaires.
 
 ### 1.10.0
 

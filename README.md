@@ -2,7 +2,7 @@
 
 Plugin WordPress de génération et de gestion de leads pour le Groupe IAM.
 
-- **Version** : 1.9.2
+- **Version** : 1.10.0
 - **Prérequis** : WordPress 6.0+, PHP 8.0+
 - **Contexte** : thème Univet (RSTheme), builder Elementor, stack Docker + Nginx + WordPress FPM + MySQL 8.0
 
@@ -427,6 +427,12 @@ Le plugin se met à jour depuis les **Releases** du dépôt
    mise à jour, tables et synchronisations sont rejouées au premier passage dans l'admin.
 
 ## Journal des versions
+
+### 1.10.0
+
+- **Formulaires définis dans le CRM (lecture seule)** : le CRM devient la référence des formulaires. Le plugin récupère leurs définitions depuis le CRM (`GET /api/v1/site/forms`, portée `leads:read`) et les met en cache ; si le CRM est muet (réseau, panne, jeton révoqué), la dernière définition connue est conservée — le site ne tombe jamais.
+- **Rafraîchissement automatique toutes les heures** (cron WordPress) et à la demande via le bouton « Rafraîchir maintenant ». Le cron se reprogramme seul s'il a été perdu (mise à jour par Git/FTP) et se déprogramme à la désactivation du plugin.
+- **Nouvelle page « IAM Leads → Formulaires du CRM »** : liste en lecture seule des formulaires gérés par le CRM (titre, destination Prospects/Newsletter, version, référence, nombre de champs) avec leur shortcode `[iam_form slug="…"]`. Aucune écriture vers le CRM, aucun effet sur le site public.
 
 ### 1.9.2
 

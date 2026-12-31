@@ -165,4 +165,40 @@ class IAM_Leads_CRM_Forms {
 
 		return isset( $cache['forms'] ) && is_array( $cache['forms'] ) ? $cache['forms'] : array();
 	}
+
+	/**
+	 * Métadonnées du cache durable (ETag, date de dernière récupération, multi-pages), sans appel réseau.
+	 *
+	 * @return array{etag:string,multi:bool,fetched_at:string}
+	 */
+	public static function meta() {
+		$cache = (array) get_option( self::OPTION, array() );
+
+		return array(
+			'etag'       => isset( $cache['etag'] ) ? (string) $cache['etag'] : '',
+			'multi'      => ! empty( $cache['multi'] ),
+			'fetched_at' => isset( $cache['fetched_at'] ) ? (string) $cache['fetched_at'] : '',
+		);
+	}
+
+	/**
+	 * Le plugin est-il configuré pour lire les formulaires du CRM (adresse ET jeton de lecture présents) ?
+	 *
+	 * @return bool
+	 */
+	public static function is_configured() {
+		return '' !== IAM_Leads_CRM_IamCrm::base_url() && '' !== IAM_Leads_CRM_IamCrm::read_token();
+	}
+
+	/**
+	 * Rafraîchissement périodique (cron WordPress). On ignore l'ETag pour que la copie de secours soit
+	 * réellement renouvelée à chaque passage, sans jamais écraser la dernière définition connue par une
+	 * réponse inattendue (fetch gère déjà tous les cas d'échec). Aucun effet si l'adresse ou le jeton de
+	 * lecture manque (fetch renvoie alors la dernière définition connue).
+	 *
+	 * @return void
+	 */
+	public static function cron_sync() {
+		self::fetch( true );
+	}
 }

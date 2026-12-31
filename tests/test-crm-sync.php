@@ -140,6 +140,65 @@ verifier( 'slug connu + inactif → 0 (repli site)', 0, IAM_Leads_CRM_Sync::reso
 verifier( 'slug inconnu → 0', 0, IAM_Leads_CRM_Sync::resoudre_slug_dans( $carte, 'absent', true ) );
 verifier( 'carte vide → 0', 0, IAM_Leads_CRM_Sync::resoudre_slug_dans( array(), 'contact', true ) );
 
+echo "== consentement_depuis_donnees (E4) ==\n";
+$donnees_oui = array(
+	array( 'label' => 'E-mail', 'valeur' => 'a@b.c', 'mapping' => 'email' ),
+	array( 'label' => 'J\'accepte', 'valeur' => '1', 'mapping' => 'consentement' ),
+);
+$donnees_non = array(
+	array( 'label' => 'J\'accepte', 'valeur' => '', 'mapping' => 'consentement' ),
+);
+$donnees_zero = array(
+	array( 'label' => 'J\'accepte', 'valeur' => '0', 'mapping' => 'consentement' ),
+);
+verifier( 'consentement coché → true', true, IAM_Leads_CRM_Sync::consentement_depuis_donnees( $donnees_oui ) );
+verifier( 'consentement vide → false', false, IAM_Leads_CRM_Sync::consentement_depuis_donnees( $donnees_non ) );
+verifier( 'consentement « 0 » → false', false, IAM_Leads_CRM_Sync::consentement_depuis_donnees( $donnees_zero ) );
+verifier( 'aucun champ consentement → false', false, IAM_Leads_CRM_Sync::consentement_depuis_donnees( array() ) );
+
+echo "== payload_envoi (E4) ==\n";
+$base = array(
+	'lead_id'       => 12,
+	'site'          => 'https://exemple.test',
+	'form_nom'      => 'Contact',
+	'nom_complet'   => 'Awa Diop',
+	'email'         => 'awa@exemple.test',
+	'telephone'     => '+221770000000',
+	'programme'     => 'MBA Finance',
+	'source'        => 'Recherche Google',
+	'date_creation' => '2026-12-31 10:00:00',
+);
+
+// Formulaire non géré : payload inchangé.
+$inchange = IAM_Leads_CRM_Sync::payload_envoi( $base, null, false );
+verifier( 'non géré : payload identique', $base, $inchange );
+
+// Formulaire prospect géré : ajout form_slug + consentement, reste conservé.
+$prospect = IAM_Leads_CRM_Sync::payload_envoi( $base, array( 'slug' => 'contact', 'destination' => 'prospects' ), true );
+verifier( 'prospect géré : form_slug ajouté', 'contact', $prospect['form_slug'] );
+verifier( 'prospect géré : consentement 1', '1', $prospect['consentement'] );
+verifier( 'prospect géré : téléphone conservé', '+221770000000', $prospect['telephone'] );
+verifier( 'prospect géré : programme conservé', 'MBA Finance', $prospect['programme'] );
+
+// Formulaire newsletter : seulement identité minimale + consentement, AUCUNE donnée de qualification.
+$news = IAM_Leads_CRM_Sync::payload_envoi( $base, array( 'slug' => 'infolettre', 'destination' => 'newsletter' ), true );
+verifier(
+	'newsletter : clés limitées',
+	array( 'lead_id', 'form_slug', 'nom_complet', 'email', 'consentement', 'date_creation' ),
+	array_keys( $news )
+);
+verifier( 'newsletter : form_slug', 'infolettre', $news['form_slug'] );
+verifier( 'newsletter : email', 'awa@exemple.test', $news['email'] );
+verifier( 'newsletter : nom complet', 'Awa Diop', $news['nom_complet'] );
+verifier( 'newsletter : consentement 1', '1', $news['consentement'] );
+verifier( 'newsletter : PAS de téléphone', false, array_key_exists( 'telephone', $news ) );
+verifier( 'newsletter : PAS de programme', false, array_key_exists( 'programme', $news ) );
+verifier( 'newsletter : PAS de source', false, array_key_exists( 'source', $news ) );
+
+// Newsletter sans consentement : champ vide (le CRM renverra 422 « consentement requis »).
+$news_sans = IAM_Leads_CRM_Sync::payload_envoi( $base, array( 'slug' => 'infolettre', 'destination' => 'newsletter' ), false );
+verifier( 'newsletter sans consentement → vide', '', $news_sans['consentement'] );
+
 echo "\n";
 if ( $echecs > 0 ) {
 	echo "ÉCHEC : {$echecs} test(s) en échec sur {$total}.\n";

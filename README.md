@@ -2,7 +2,7 @@
 
 Plugin WordPress de génération et de gestion de leads pour le Groupe IAM.
 
-- **Version** : 1.11.0
+- **Version** : 1.12.0
 - **Prérequis** : WordPress 6.0+, PHP 8.0+
 - **Contexte** : thème Univet (RSTheme), builder Elementor, stack Docker + Nginx + WordPress FPM + MySQL 8.0
 
@@ -427,6 +427,12 @@ Le plugin se met à jour depuis les **Releases** du dépôt
    mise à jour, tables et synchronisations sont rejouées au premier passage dans l'admin.
 
 ## Journal des versions
+
+### 1.12.0
+
+- **Soumission d'un formulaire géré par le CRM** : WordPress enregistre d'abord le lead (comme aujourd'hui), puis l'envoie au CRM en ajoutant le **slug du formulaire** et le **consentement**. Un formulaire **non géré** (ou le module désactivé) garde **exactement** l'envoi d'origine.
+- **Formulaire de destination « newsletter »** : seules l'**adresse e-mail**, le **nom** et le **consentement** sont transmis (jamais les données de qualification d'un prospect : téléphone, programme, source, UTM…). Le CRM crée alors un **abonné**, pas un prospect. Sans consentement, le CRM refuse (422) et l'envoi est relancé.
+- Le renvoi automatique en cas d'échec (nouvelle tentative + rattrapage des leads en attente) s'applique comme pour les prospects.
 
 ### 1.11.0
 

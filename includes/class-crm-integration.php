@@ -246,7 +246,8 @@ class IAM_Leads_CRM_IamCrm extends IAM_Leads_CRM_Fournisseur {
 
 		$form = $lead->form_id ? IAM_Leads_Form_Builder::get( $lead->form_id ) : null;
 
-		$payload = array(
+		// Payload prospect complet (comportement d'origine).
+		$base = array(
 			'lead_id'         => (int) $lead->id,
 			'site'            => home_url(),
 			'form_nom'        => $form ? $form->nom : '',
@@ -268,6 +269,15 @@ class IAM_Leads_CRM_IamCrm extends IAM_Leads_CRM_Fournisseur {
 			'page_soumission' => $lead->page_soumission,
 			'date_creation'   => $lead->date_creation,
 		);
+
+		// Formulaires gérés par le CRM (E3/E4) : $infos vaut null si le module est inactif ou si le formulaire n'est
+		// pas géré — le payload reste alors EXACTEMENT celui d'origine. Un formulaire géré ajoute form_slug +
+		// consentement ; une destination newsletter n'envoie que l'identité minimale + le consentement.
+		$infos        = class_exists( 'IAM_Leads_CRM_Sync' ) ? IAM_Leads_CRM_Sync::infos_pour_formulaire( $lead->form_id ) : null;
+		$donnees      = isset( $lead->donnees_decodees ) ? $lead->donnees_decodees : array();
+		$consentement = $infos && IAM_Leads_CRM_Sync::consentement_depuis_donnees( $donnees );
+
+		$payload = $infos ? IAM_Leads_CRM_Sync::payload_envoi( $base, $infos, $consentement ) : $base;
 
 		$reponse = wp_remote_post(
 			$url,

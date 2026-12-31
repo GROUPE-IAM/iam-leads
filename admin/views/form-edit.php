@@ -20,6 +20,10 @@ $plaquette   = $form && $form->plaquette_pdf ? wp_get_attachment_url( $form->pla
 $reglages    = $form ? $form->reglages : IAM_Leads_Form_Builder::default_reglages();
 $m           = 'IAM_Leads_Admin_Menu';
 
+// Formulaire géré par le CRM (E3b) : sa structure (champs) se modifie dans le CRM ; ici seuls les réglages
+// d'envoi locaux restent éditables. On verrouille visuellement la section des champs.
+$gere = $form && class_exists( 'IAM_Leads_CRM_Sync' ) && IAM_Leads_CRM_Sync::est_gere( $form->id );
+
 $actions = '';
 if ( ! $est_nouveau ) {
 	$actions = sprintf(
@@ -90,9 +94,15 @@ if ( ! $est_nouveau ) {
 					);
 					?>
 					<div class="iam-sec__body">
+						<?php if ( $gere ) : ?>
+							<div class="notice notice-info" style="margin:0 0 12px;">
+								<p><?php esc_html_e( 'Ce formulaire est géré dans le CRM : modifiez-le là-bas. Sa structure (champs, ordre, options, programmes) est synchronisée et n\'est pas modifiable ici. Vos réglages d\'envoi (destinataires, accusé de réception, plaquette, langue) restent éditables ci-contre.', 'iam-leads' ); ?></p>
+							</div>
+						<?php endif; ?>
+
 						<div class="notice notice-error iam-champs-alerte" id="iam-champs-alerte" hidden></div>
 
-						<div id="iam-champs-liste">
+						<div id="iam-champs-liste"<?php echo $gere ? ' inert style="opacity:.6;"' : ''; ?>>
 							<?php foreach ( $champs as $index => $champ ) : ?>
 								<?php
 								$i = (int) $index;
@@ -101,10 +111,12 @@ if ( ! $est_nouveau ) {
 							<?php endforeach; ?>
 						</div>
 
-						<button type="button" class="iam-ajout-champ" id="iam-ajouter-champ">
-							<span class="dashicons dashicons-plus-alt2" aria-hidden="true"></span>
-							<?php esc_html_e( 'Ajouter un champ', 'iam-leads' ); ?>
-						</button>
+						<?php if ( ! $gere ) : ?>
+							<button type="button" class="iam-ajout-champ" id="iam-ajouter-champ">
+								<span class="dashicons dashicons-plus-alt2" aria-hidden="true"></span>
+								<?php esc_html_e( 'Ajouter un champ', 'iam-leads' ); ?>
+							</button>
+						<?php endif; ?>
 					</div>
 				</section>
 

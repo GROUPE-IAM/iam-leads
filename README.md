@@ -2,7 +2,7 @@
 
 Plugin WordPress de génération et de gestion de leads pour le Groupe IAM.
 
-- **Version** : 1.13.0
+- **Version** : 1.14.0
 - **Prérequis** : WordPress 6.0+, PHP 8.0+
 - **Contexte** : thème Univet (RSTheme), builder Elementor, stack Docker + Nginx + WordPress FPM + MySQL 8.0
 
@@ -427,6 +427,11 @@ Le plugin se met à jour depuis les **Releases** du dépôt
    mise à jour, tables et synchronisations sont rejouées au premier passage dans l'admin.
 
 ## Journal des versions
+
+### 1.14.0
+
+- **Formulaire géré par le CRM : structure verrouillée localement.** Dans l'éditeur, la section des champs d'un formulaire géré est en lecture seule, avec le message « Ce formulaire est géré dans le CRM : modifiez-le là-bas ». Les **réglages d'envoi locaux** (destinataires, accusé de réception, plaquette, langue, message) restent éditables. Côté serveur, enregistrer un formulaire géré ne touche jamais à sa structure (les champs postés sont ignorés).
+- La synchronisation historique des options de programme (`sync_programme_options`) **n'intervient plus** sur les formulaires gérés : le CRM reste la seule référence de leur structure.
 
 ### 1.13.0
 

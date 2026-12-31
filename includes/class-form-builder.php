@@ -426,6 +426,12 @@ class IAM_Leads_Form_Builder {
 		$modifies   = 0;
 
 		foreach ( self::all() as $form ) {
+			// Un formulaire géré par le CRM a sa structure (champs, options, programmes) synchronisée depuis le
+			// CRM, seule référence : la synchro historique des programmes ne doit jamais le réécrire (E3b).
+			if ( class_exists( 'IAM_Leads_CRM_Sync' ) && IAM_Leads_CRM_Sync::est_gere( $form->id ) ) {
+				continue;
+			}
+
 			$champs  = $form->champs;
 			$modifie = false;
 

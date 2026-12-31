@@ -68,6 +68,7 @@ class IAM_Leads {
 			'iam_crm_url'           => '',
 			'iam_crm_token'         => '',
 			'iam_crm_read_token'    => '',
+			'crm_forms_actives'     => 0,
 			'hubspot_token'         => '',
 			'whatsapp_active'       => 0,
 			'whatsapp_fournisseur'  => 'meta',

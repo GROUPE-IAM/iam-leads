@@ -245,6 +245,13 @@ $m = 'IAM_Leads_Admin_Menu';
 						<input type="password" id="iam_crm_read_token" name="iam_crm_read_token" autocomplete="new-password" placeholder="<?php echo '' !== IAM_Leads_CRM_IamCrm::read_token() ? esc_attr__( '•••••••• (enregistré)', 'iam-leads' ) : 'iam_…'; ?>" value="" data-lpignore="true" data-1p-ignore>
 						<p class="iam-field__hint"><?php esc_html_e( 'Jeton iam_… de portée leads:read (distincte de leads:write) : il sert à récupérer les formulaires définis dans le CRM. Laissez vide pour garder le jeton enregistré.', 'iam-leads' ); ?></p>
 					</div>
+
+					<div class="iam-field iam-field--full">
+						<?php echo $m::interrupteur( 'crm_forms_actives', (bool) ( $reglages['crm_forms_actives'] ?? 0 ), __( 'Utiliser les formulaires du CRM', 'iam-leads' ), __( 'Désactivé par défaut. Une fois activé, les formulaires définis dans le CRM sont recopiés dans des formulaires locaux (vos réglages d\'envoi restent locaux) et s\'affichent avec le shortcode [iam_form slug="…"]. Tant que c\'est désactivé, rien ne change sur le site.', 'iam-leads' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+						<p class="iam-field__hint">
+							<a href="<?php echo esc_url( admin_url( 'admin.php?page=iam-leads-crm-forms' ) ); ?>"><?php esc_html_e( 'Voir les formulaires du CRM et leurs shortcodes', 'iam-leads' ); ?></a>
+						</p>
+					</div>
 				</div>
 
 				<div class="iam-fields" data-crm-pour="hubspot">

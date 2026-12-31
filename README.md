@@ -432,6 +432,7 @@ Le plugin se met à jour depuis les **Releases** du dépôt
 
 - **Soumission d'un formulaire géré par le CRM** : WordPress enregistre d'abord le lead (comme aujourd'hui), puis l'envoie au CRM en ajoutant le **slug du formulaire** et le **consentement**. Un formulaire **non géré** (ou le module désactivé) garde **exactement** l'envoi d'origine.
 - **Formulaire de destination « newsletter »** : seules l'**adresse e-mail**, le **nom** et le **consentement** sont transmis (jamais les données de qualification d'un prospect : téléphone, programme, source, UTM…). Le CRM crée alors un **abonné**, pas un prospect. Sans consentement, le CRM refuse (422) et l'envoi est relancé.
+- Pour une inscription **newsletter**, les **notifications internes** à l'équipe (e-mail « nouveau lead » et WhatsApp) ne sont **pas** envoyées ; seul l'**accusé de réception au visiteur** peut partir, selon le réglage d'envoi local du formulaire. Les formulaires **prospects** gardent toutes leurs notifications.
 - Le renvoi automatique en cas d'échec (nouvelle tentative + rattrapage des leads en attente) s'applique comme pour les prospects.
 
 ### 1.11.0

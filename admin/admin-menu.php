@@ -197,42 +197,54 @@ class IAM_Leads_Admin_Menu {
 		$id     = absint( $_POST['id'] ?? 0 );
 		$retour = admin_url( 'admin.php?page=iam-leads-forms&action=' . ( $id ? 'edit&id=' . $id : 'new' ) );
 
-		$champs = array();
-		if ( isset( $_POST['champs'] ) && is_array( $_POST['champs'] ) ) {
-			$champs = map_deep( wp_unslash( $_POST['champs'] ), 'sanitize_textarea_field' );
+		// Formulaire GÉRÉ par le CRM (E3b) : sa structure (champs) est synchronisée depuis le CRM, seule référence.
+		// On IGNORE les champs postés et on conserve la définition en base : seuls les réglages d'envoi locaux
+		// (destinataires, plaquette, langue, message…) sont enregistrés ici. Le garde-fou « max_input_vars » ne
+		// s'applique pas, puisqu'on ne lit pas les champs postés.
+		$gere = $id && class_exists( 'IAM_Leads_CRM_Sync' ) && IAM_Leads_CRM_Sync::est_gere( $id );
+
+		if ( $gere ) {
+			$existant = IAM_Leads_Form_Builder::get( $id );
+			$champs   = $existant ? $existant->champs : array();
+			$ignores  = 0;
+		} else {
+			$champs = array();
+			if ( isset( $_POST['champs'] ) && is_array( $_POST['champs'] ) ) {
+				$champs = map_deep( wp_unslash( $_POST['champs'] ), 'sanitize_textarea_field' );
+			}
+
+			/*
+			 * Le constructeur annonce le nombre de champs qu'il envoie. En recevoir
+			 * moins signifie que PHP a coupé la requête au-delà de max_input_vars :
+			 * un champ compte une quinzaine de variables, la limite est vite
+			 * atteinte sur un hébergement réglé bas. Sans ce garde-fou, la
+			 * définition était écrasée par une version amputée, voire vide.
+			 */
+			$annonces = absint( $_POST['champs_total'] ?? 0 );
+
+			if ( count( $champs ) < $annonces ) {
+				IAM_Leads_Logger::ajouter(
+					'formulaire',
+					'echec',
+					sprintf(
+						'Requête tronquée : %1$d champ(s) reçu(s) sur %2$d envoyé(s). max_input_vars = %3$s. Rien n\'a été enregistré.',
+						count( $champs ),
+						$annonces,
+						ini_get( 'max_input_vars' )
+					)
+				);
+
+				wp_safe_redirect( $retour . '&message=champs_tronques' );
+				exit;
+			}
+
+			/*
+			 * Filet serveur : le constructeur bloque déjà l'envoi d'un champ sans
+			 * étiquette, mais sans JavaScript rien ne le retiendrait, et ces champs
+			 * seraient écartés au nettoyage sans que l'écran ne le dise.
+			 */
+			$ignores = count( $champs ) - count( IAM_Leads_Form_Builder::sanitize_fields( $champs ) );
 		}
-
-		/*
-		 * Le constructeur annonce le nombre de champs qu'il envoie. En recevoir
-		 * moins signifie que PHP a coupé la requête au-delà de max_input_vars :
-		 * un champ compte une quinzaine de variables, la limite est vite
-		 * atteinte sur un hébergement réglé bas. Sans ce garde-fou, la
-		 * définition était écrasée par une version amputée, voire vide.
-		 */
-		$annonces = absint( $_POST['champs_total'] ?? 0 );
-
-		if ( count( $champs ) < $annonces ) {
-			IAM_Leads_Logger::ajouter(
-				'formulaire',
-				'echec',
-				sprintf(
-					'Requête tronquée : %1$d champ(s) reçu(s) sur %2$d envoyé(s). max_input_vars = %3$s. Rien n\'a été enregistré.',
-					count( $champs ),
-					$annonces,
-					ini_get( 'max_input_vars' )
-				)
-			);
-
-			wp_safe_redirect( $retour . '&message=champs_tronques' );
-			exit;
-		}
-
-		/*
-		 * Filet serveur : le constructeur bloque déjà l'envoi d'un champ sans
-		 * étiquette, mais sans JavaScript rien ne le retiendrait, et ces champs
-		 * seraient écartés au nettoyage sans que l'écran ne le dise.
-		 */
-		$ignores = count( $champs ) - count( IAM_Leads_Form_Builder::sanitize_fields( $champs ) );
 
 		$reglages = array();
 		if ( isset( $_POST['reglages'] ) && is_array( $_POST['reglages'] ) ) {

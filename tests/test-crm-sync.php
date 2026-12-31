@@ -199,6 +199,67 @@ verifier( 'newsletter : PAS de source', false, array_key_exists( 'source', $news
 $news_sans = IAM_Leads_CRM_Sync::payload_envoi( $base, array( 'slug' => 'infolettre', 'destination' => 'newsletter' ), false );
 verifier( 'newsletter sans consentement → vide', '', $news_sans['consentement'] );
 
+echo "== cle_crm (E5) ==\n";
+verifier( 'minuscules + tirets → _', 'pays_residence', IAM_Leads_CRM_Sync::cle_crm( 'Pays-Residence' ) );
+verifier( 'commence par chiffre → préfixe', 'c_123abc', IAM_Leads_CRM_Sync::cle_crm( '123abc' ) );
+verifier( 'vide → champ', 'champ', IAM_Leads_CRM_Sync::cle_crm( '' ) );
+verifier( 'déjà valide', 'telephone', IAM_Leads_CRM_Sync::cle_crm( 'telephone' ) );
+
+echo "== champ_vers_crm (E5) ==\n";
+$c_accept = IAM_Leads_CRM_Sync::champ_vers_crm( array( 'type' => 'acceptance', 'name' => 'consentement', 'label' => 'J\'accepte', 'required' => 1 ) );
+verifier( 'acceptance → type consentement', 'consentement', $c_accept['type'] );
+verifier( 'acceptance → pas de maps_to (forcé CRM)', false, array_key_exists( 'maps_to', $c_accept ) );
+
+$c_nom = IAM_Leads_CRM_Sync::champ_vers_crm( array( 'type' => 'nom', 'name' => 'identite', 'label' => 'Votre nom', 'required' => 1 ) );
+verifier( 'nom → type text', 'text', $c_nom['type'] );
+verifier( 'nom → maps_to nom_complet', 'nom_complet', $c_nom['maps_to'] );
+
+$c_pays = IAM_Leads_CRM_Sync::champ_vers_crm( array( 'type' => 'text', 'name' => 'pays_res', 'label' => 'Pays', 'mapping' => 'pays' ) );
+verifier( 'text(pays) → type pays', 'pays', $c_pays['type'] );
+verifier( 'text(pays) → pas de maps_to (forcé)', false, array_key_exists( 'maps_to', $c_pays ) );
+
+$c_email = IAM_Leads_CRM_Sync::champ_vers_crm( array( 'type' => 'email', 'name' => 'email', 'label' => 'E-mail', 'mapping' => 'email' ) );
+verifier( 'email → type email', 'email', $c_email['type'] );
+verifier( 'email → pas de maps_to (forcé)', false, array_key_exists( 'maps_to', $c_email ) );
+
+$c_prog = IAM_Leads_CRM_Sync::champ_vers_crm( array( 'type' => 'select', 'name' => 'programme', 'label' => 'Programme', 'mapping' => 'programme', 'options' => array( 'LPBA', 'MBA Finance' ) ) );
+verifier( 'select(programme) → reste select (options = libellés)', 'select', $c_prog['type'] );
+verifier( 'select(programme) → pas de maps_to (à reprendre dans le CRM)', false, array_key_exists( 'maps_to', $c_prog ) );
+verifier( 'select(programme) → options {value,label}', array( array( 'value' => 'LPBA', 'label' => 'LPBA' ), array( 'value' => 'MBA Finance', 'label' => 'MBA Finance' ) ), $c_prog['options'] );
+
+$c_src = IAM_Leads_CRM_Sync::champ_vers_crm( array( 'type' => 'select', 'name' => 'source', 'label' => 'Source', 'mapping' => 'source', 'options' => array( 'Google' ) ) );
+verifier( 'select(source) → maps_to source', 'source', $c_src['maps_to'] );
+
+$c_hidden = IAM_Leads_CRM_Sync::champ_vers_crm( array( 'type' => 'hidden', 'name' => 'utm', 'label' => '', 'valeur' => 'ete2027' ) );
+verifier( 'hidden → value', 'ete2027', $c_hidden['value'] );
+verifier( 'hidden → libellé de repli = clé', 'utm', $c_hidden['label'] );
+
+$c_etape = IAM_Leads_CRM_Sync::champ_vers_crm( array( 'type' => 'etape', 'name' => 'etape_1', 'label' => 'Vos coordonnées', 'description' => 'Deuxième étape' ) );
+verifier( 'etape → type etape', 'etape', $c_etape['type'] );
+verifier( 'etape → description', 'Deuxième étape', $c_etape['description'] );
+
+echo "== form_vers_crm (E5) ==\n";
+$form = array(
+	'id'     => 3,
+	'nom'    => 'Contact',
+	'champs' => array(
+		array( 'type' => 'text', 'name' => 'prenom', 'label' => 'Prénom', 'mapping' => 'prenom' ),
+		array( 'type' => 'text', 'name' => 'nom', 'label' => 'Nom', 'mapping' => 'nom' ),
+		array( 'type' => 'email', 'name' => 'email', 'label' => 'E-mail', 'mapping' => 'email' ),
+	),
+);
+$fc = IAM_Leads_CRM_Sync::form_vers_crm( $form );
+verifier( 'form : external_ref = id (chaîne)', '3', $fc['external_ref'] );
+verifier( 'form : title = nom', 'Contact', $fc['title'] );
+verifier( 'form : 3 champs', 3, count( $fc['fields'] ) );
+verifier( 'form : 1er prénom garde nom_complet', 'nom_complet', $fc['fields'][0]['maps_to'] );
+verifier( 'form : 2e nom perd la cible en double', false, array_key_exists( 'maps_to', $fc['fields'][1] ) );
+
+echo "== export_crm (E5) ==\n";
+$export = IAM_Leads_CRM_Sync::export_crm( array( $form, 'pas-un-formulaire' ) );
+verifier( 'export : clé forms', true, array_key_exists( 'forms', $export ) );
+verifier( 'export : entrées valides seulement', 1, count( $export['forms'] ) );
+
 echo "\n";
 if ( $echecs > 0 ) {
 	echo "ÉCHEC : {$echecs} test(s) en échec sur {$total}.\n";

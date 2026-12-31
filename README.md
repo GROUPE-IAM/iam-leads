@@ -2,7 +2,7 @@
 
 Plugin WordPress de génération et de gestion de leads pour le Groupe IAM.
 
-- **Version** : 1.12.0
+- **Version** : 1.13.0
 - **Prérequis** : WordPress 6.0+, PHP 8.0+
 - **Contexte** : thème Univet (RSTheme), builder Elementor, stack Docker + Nginx + WordPress FPM + MySQL 8.0
 
@@ -427,6 +427,12 @@ Le plugin se met à jour depuis les **Releases** du dépôt
    mise à jour, tables et synchronisations sont rejouées au premier passage dans l'admin.
 
 ## Journal des versions
+
+### 1.13.0
+
+- **Export des formulaires en JSON** (Formulaires → « Exporter (JSON) ») : produit un fichier au format d'import du CRM, pour une **migration unique** des formulaires existants (à déposer dans le CRM → page « Gérer »). L'import du CRM est idempotent par référence externe (= identifiant local) : réimporter met à jour, sans doublon.
+  - Conversion au mieux, à **revoir dans le CRM** : un champ « programme » devient une liste déroulante simple (les formations se re-choisissent dans le CRM, qui travaille par identifiant) ; un champ « Nom » (prénom + nom) devient un champ texte ; une correspondance sans équivalent (ex. « autre source ») est exportée sans cible ; deux champs visant la même donnée : seul le premier garde la cible.
+- **Renvoi automatique récurrent** : un cron horaire relance l'envoi au CRM des leads restés en attente ou en échec (jusqu'ici, une seule nouvelle tentative était programmée après un échec). Sans effet si l'intégration CRM est désactivée ; ne perturbe pas un rattrapage déjà en cours.
 
 ### 1.12.0
 

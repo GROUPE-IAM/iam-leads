@@ -24,6 +24,7 @@ class IAM_Leads_Admin_Menu {
 		add_action( 'admin_post_iam_sync_crm', array( $this, 'synchroniser_crm' ) );
 		add_action( 'admin_post_iam_test_crm', array( $this, 'tester_crm' ) );
 		add_action( 'admin_post_iam_refresh_crm_forms', array( $this, 'rafraichir_crm_forms' ) );
+		add_action( 'admin_post_iam_export_crm_forms', array( $this, 'exporter_crm_forms' ) );
 	}
 
 	/**
@@ -365,6 +366,31 @@ class IAM_Leads_Admin_Menu {
 		IAM_Leads_CRM_Sync::synchroniser();
 
 		wp_safe_redirect( admin_url( 'admin.php?page=iam-leads-crm-forms&message=crm_forms' ) );
+		exit;
+	}
+
+	/**
+	 * Exporte les formulaires locaux au format d'import du CRM (E5), en téléchargement JSON. Migration unique :
+	 * le fichier est ensuite déposé dans le CRM (page « Gérer »). Lecture seule : aucune modification locale.
+	 */
+	public function exporter_crm_forms() {
+		$this->verifier( 'iam_export_crm_forms' );
+
+		$formulaires = array();
+		foreach ( IAM_Leads_Form_Builder::all() as $form ) {
+			$formulaires[] = array(
+				'id'     => (int) $form->id,
+				'nom'    => $form->nom,
+				'champs' => $form->champs,
+			);
+		}
+
+		$donnees = IAM_Leads_CRM_Sync::export_crm( $formulaires );
+
+		nocache_headers();
+		header( 'Content-Type: application/json; charset=utf-8' );
+		header( 'Content-Disposition: attachment; filename="iam-formulaires-' . gmdate( 'Ymd-His' ) . '.json"' );
+		echo wp_json_encode( $donnees, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
 		exit;
 	}
 

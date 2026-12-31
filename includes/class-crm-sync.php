@@ -204,6 +204,89 @@ class IAM_Leads_CRM_Sync {
 		return ( isset( $map[ $slug ]['id'] ) && (int) $map[ $slug ]['id'] > 0 ) ? (int) $map[ $slug ]['id'] : 0;
 	}
 
+	/**
+	 * Construit le corps envoyé au CRM à partir du payload prospect complet (E4). PURE, donc testable.
+	 *  - formulaire NON géré (ou module inactif) : $infos vaut null → on renvoie le payload d'origine, à l'identique ;
+	 *  - formulaire géré « prospects » : on ajoute form_slug et consentement ;
+	 *  - formulaire géré « newsletter » : on ne garde que l'identité minimale + consentement (jamais les données de
+	 *    qualification d'un prospect : téléphone, programme, source, UTM…).
+	 *
+	 * @param array      $base         Payload prospect complet (lead_id, email, nom_complet, telephone, …, date_creation).
+	 * @param array|null $infos        Infos du formulaire géré { slug, destination }, ou null.
+	 * @param bool       $consentement Le consentement a-t-il été donné ?
+	 * @return array
+	 */
+	public static function payload_envoi( array $base, $infos, $consentement ) {
+		if ( ! is_array( $infos ) ) {
+			return $base;
+		}
+
+		$slug = isset( $infos['slug'] ) ? (string) $infos['slug'] : '';
+
+		if ( isset( $infos['destination'] ) && 'newsletter' === $infos['destination'] ) {
+			return array(
+				'lead_id'       => isset( $base['lead_id'] ) ? $base['lead_id'] : 0,
+				'form_slug'     => $slug,
+				'nom_complet'   => isset( $base['nom_complet'] ) ? $base['nom_complet'] : '',
+				'email'         => isset( $base['email'] ) ? $base['email'] : '',
+				'consentement'  => $consentement ? '1' : '',
+				'date_creation' => isset( $base['date_creation'] ) ? $base['date_creation'] : '',
+			);
+		}
+
+		$base['form_slug']    = $slug;
+		$base['consentement'] = $consentement ? '1' : '';
+
+		return $base;
+	}
+
+	/**
+	 * Le visiteur a-t-il donné son consentement ? Cherche, dans les valeurs enregistrées du lead, un champ relié
+	 * à la correspondance « consentement » dont la valeur est cochée. PURE.
+	 *
+	 * @param mixed $donnees Valeurs enregistrées (tableau de { label, valeur, mapping }).
+	 * @return bool
+	 */
+	public static function consentement_depuis_donnees( $donnees ) {
+		foreach ( (array) $donnees as $champ ) {
+			if ( is_array( $champ ) && isset( $champ['mapping'] ) && 'consentement' === $champ['mapping'] ) {
+				$valeur = isset( $champ['valeur'] ) ? trim( (string) $champ['valeur'] ) : '';
+				if ( '' !== $valeur && '0' !== $valeur ) {
+					return true;
+				}
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Infos d'un formulaire local géré par le CRM, pour l'envoi (E4) : son slug CRM et sa destination. Renvoie
+	 * null si le module est inactif ou si le formulaire n'est pas géré — dans ce cas l'envoi garde EXACTEMENT son
+	 * comportement d'origine (ni form_slug, ni traitement newsletter).
+	 *
+	 * @param int $local_form_id Identifiant du formulaire local.
+	 * @return array{slug:string,destination:string}|null
+	 */
+	public static function infos_pour_formulaire( $local_form_id ) {
+		if ( ! self::actif() ) {
+			return null;
+		}
+
+		$id = (int) $local_form_id;
+
+		foreach ( self::carte() as $slug => $entree ) {
+			if ( isset( $entree['id'] ) && (int) $entree['id'] === $id ) {
+				return array(
+					'slug'        => (string) $slug,
+					'destination' => ( isset( $entree['destination'] ) && 'newsletter' === $entree['destination'] ) ? 'newsletter' : 'prospects',
+				);
+			}
+		}
+
+		return null;
+	}
+
 	/* =====================================================================
 	 * Intégration WordPress (non couverte par les tests hors WordPress)
 	 * ================================================================== */

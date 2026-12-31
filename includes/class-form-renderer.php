@@ -534,10 +534,23 @@ class IAM_Leads_Form_Renderer {
 
 		$lead = IAM_Leads::instance()->leads->get( $lead_id );
 
-		IAM_Leads_Emails::notifier_admin( $lead, $form );
+		// Une inscription via un formulaire de destination « newsletter » n'est pas un prospect : on coupe les
+		// notifications internes à l'équipe (e-mail « nouveau lead » et WhatsApp). On garde l'accusé de réception
+		// AU VISITEUR, qui reste gouverné par le réglage d'envoi local du formulaire. Un formulaire non géré ou le
+		// module désactivé → $infos_form = null → toutes les notifications partent comme avant.
+		$infos_form = class_exists( 'IAM_Leads_CRM_Sync' ) ? IAM_Leads_CRM_Sync::infos_pour_formulaire( $form->id ) : null;
+		$newsletter = $infos_form && 'newsletter' === $infos_form['destination'];
+
+		if ( ! $newsletter ) {
+			IAM_Leads_Emails::notifier_admin( $lead, $form );
+		}
+
 		IAM_Leads_Emails::confirmer_visiteur( $lead, $form );
 		IAM_Leads_CRM_Integration::envoyer( $lead );
-		IAM_Leads_WhatsApp::notifier( $lead );
+
+		if ( ! $newsletter ) {
+			IAM_Leads_WhatsApp::notifier( $lead );
+		}
 
 		wp_send_json_success(
 			array(
